@@ -126,6 +126,7 @@ section+section{border-top:1px solid var(--line)}
       <label>Category<select id="ecat"></select></label>
       <label style="flex:1 1 100%">What for<input id="enote" placeholder="Kroger, gas, dinner…"></label>
       <label class="chk"><input type="checkbox" id="ereimb"> Work, to be reimbursed</label>
+      <label class="chk"><input type="checkbox" id="eone"> One-time, outside budget</label>
       <button class="btn">Add expense</button>
     </form>
   </div>
@@ -253,11 +254,12 @@ const anyPill=k=>{const d=dayOf(k).pills||{};return Object.values(d).some(Boolea
 function streak(){let d=parse(today),n=0;if(!allPills(today))d=addDays(d,-1);while(n<2000&&allPills(ymd(d))){n++;d=addDays(d,-1)}return n}
 function weekDays(){const s=weekStart(parse(today));return[...Array(7)].map((_,i)=>ymd(addDays(s,i)))}
 const monthExp=m=>S.expenses.filter(x=>String(x.date).startsWith(m));
+const inBud=x=>!x.reimb&&!x.oneTime;
 const datesIn=m=>S.plans.filter(p=>p.kind!=='block'&&String(p.date).startsWith(m));
 
 function render(){
   const c=cfg(),wk=weekDays(),gymWk=wk.filter(k=>dayOf(k).gym).length,st=streak(),tm=today.slice(0,7);
-  const spent=monthExp(tm).filter(x=>!x.reimb).reduce((a,x)=>a+Number(x.amount||0),0);
+  const spent=monthExp(tm).filter(inBud).reduce((a,x)=>a+Number(x.amount||0),0);
   const budTot=c.budget.reduce((a,b)=>a+Number(b.amount||0),0),left=budTot-spent;
   const dN=datesIn(tm).length,nN=S.events.filter(e=>String(e.date).startsWith(tm)).length;
   const dow=(parse(today).getDay()+6)%7,daysLeft=6-dow+(dayOf(today).gym?0:1),need=Math.max(0,c.gymTarget-gymWk);
@@ -287,17 +289,17 @@ function render(){
   $('#week').innerHTML='<div></div>'+wk.map((k,i)=>`<div class="hd${k===sel?' sel':''}" data-act="pick" data-k="${k}">${DOW[i]}<br>${parse(k).getDate()}</div>`).join('')
     +row('Gym',k=>dayOf(k).gym?'on':'')+row('Pills',k=>allPills(k)?'on':anyPill(k)?'part':'')+row('Danielle',k=>dayOf(k).dq||S.plans.some(p=>p.date===k)?'on':'');
   const past=wk.filter(k=>k<=today),pillWk=past.filter(allPills).length,dqWk=wk.filter(k=>dayOf(k).dq).length;
-  $('#tally').innerHTML=`<div><b>${gymWk}/${c.gymTarget}</b><span>Gym days</span></div><div><b>${pillWk}/${past.length}</b><span>Days all pills taken</span></div><div><b>${dqWk}</b><span>Days with Danielle time</span></div><div><b>${money(monthExp(tm).filter(x=>{const k=x.date;return k>=wk[0]&&k<=wk[6]&&!x.reimb}).reduce((a,x)=>a+Number(x.amount||0),0))}</b><span>Spent this week</span></div>`;
+  $('#tally').innerHTML=`<div><b>${gymWk}/${c.gymTarget}</b><span>Gym days</span></div><div><b>${pillWk}/${past.length}</b><span>Days all pills taken</span></div><div><b>${dqWk}</b><span>Days with Danielle time</span></div><div><b>${money(monthExp(tm).filter(x=>{const k=x.date;return k>=wk[0]&&k<=wk[6]&&inBud(x)}).reduce((a,x)=>a+Number(x.amount||0),0))}</b><span>Spent this week</span></div>`;
 
   // budget
-  const me=monthExp(month),bs=me.filter(x=>!x.reimb),tot=bs.reduce((a,x)=>a+Number(x.amount||0),0),reimb=me.filter(x=>x.reimb).reduce((a,x)=>a+Number(x.amount||0),0);
+  const me=monthExp(month),bs=me.filter(inBud),oneT=me.filter(x=>x.oneTime&&!x.reimb).reduce((a,x)=>a+Number(x.amount||0),0),tot=bs.reduce((a,x)=>a+Number(x.amount||0),0),reimb=me.filter(x=>x.reimb).reduce((a,x)=>a+Number(x.amount||0),0);
   $('#budtitle').textContent='Budget, '+monthName(month);
-  $('#budsub').innerHTML=`${esc(money(tot))} spent of ${esc(money(budTot))}${tot>budTot?` · <span class="over-t">${esc(money(tot-budTot))} over</span>`:` · ${esc(money(budTot-tot))} left`}${reimb?` · ${esc(money2(reimb))} awaiting reimbursement`:''}${c.starter?' · Starter amounts: set yours in Targets and budget below':''}`;
+  $('#budsub').innerHTML=`${esc(money(tot))} spent of ${esc(money(budTot))}${tot>budTot?` · <span class="over-t">${esc(money(tot-budTot))} over</span>`:` · ${esc(money(budTot-tot))} left`}${oneT?` · ${esc(money2(oneT))} one-time, outside budget`:''}${reimb?` · ${esc(money2(reimb))} awaiting reimbursement`:''}${c.starter?' · Starter amounts: set yours in Targets and budget below':''}`;
   const names=c.budget.map(b=>b.name),extra=[...new Set(bs.map(x=>x.cat).filter(n=>!names.includes(n)))];
   const brow=(name,amt)=>{const sp=bs.filter(x=>x.cat===name).reduce((a,x)=>a+Number(x.amount||0),0),pct=amt>0?Math.min(100,sp/amt*100):(sp>0?100:0),ov=sp>amt;return`<div class="bar"><span>${esc(name)}</span><div class="track"><i class="${ov?'over':''}" style="width:${pct}%"></i></div><span class="num${ov?' over-t':''}">${esc(money(sp))} / ${esc(money(amt))}</span></div>`};
   $('#bars').innerHTML=c.budget.map(b=>brow(b.name,Number(b.amount||0))).join('')+extra.map(n=>brow(n,0)).join('');
   const ms=[...me].sort((a,b)=>String(b.date).localeCompare(a.date));
-  $('#explist').innerHTML=ms.length?ms.map(x=>`<li><span class="t">${esc(x.note||x.cat)}<small>${esc(nice(x.date))} · ${esc(x.cat)}${x.reimb?' · reimbursable':''}</small></span><span class="num">${esc(money2(x.amount))}</span><button class="x" data-act="delx" data-c="expenses" data-id="${esc(x.id)}" aria-label="Delete">×</button></li>`).join(''):'<li class="empty">Nothing logged this month.</li>';
+  $('#explist').innerHTML=ms.length?ms.map(x=>`<li><span class="t">${esc(x.note||x.cat)}<small>${esc(nice(x.date))} · ${esc(x.cat)}${x.reimb?' · reimbursable':''}${x.oneTime?' · one-time':''}</small></span><span class="num">${esc(money2(x.amount))}</span><button class="x" data-act="delx" data-c="expenses" data-id="${esc(x.id)}" aria-label="Delete">×</button></li>`).join(''):'<li class="empty">Nothing logged this month.</li>';
 
   // Danielle
   const up=S.plans.filter(p=>p.date>=today).sort((a,b)=>a.date.localeCompare(b.date)),recent=S.plans.filter(p=>p.date<today).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,4);
@@ -360,8 +362,8 @@ $('#todaybtn').addEventListener('click',()=>{today=ymd(new Date());sel=today;ren
 $('#gymtype').addEventListener('change',e=>setDay(sel,{gymType:e.target.value,...(e.target.value?{gym:true}:{})}));
 $('#daynote').addEventListener('change',e=>setDay(sel,{note:e.target.value.trim()}));
 $('#expform').addEventListener('submit',e=>{e.preventDefault();const amt=parseFloat($('#eamt').value.replace(/[$,]/g,''));if(!(amt>0)){flash('Enter an amount above zero.');return}
-  setItem('expenses',{id:nid(),date:sel,amount:Math.round(amt*100)/100,cat:$('#ecat').value,note:$('#enote').value.trim(),reimb:$('#ereimb').checked,at:new Date().toISOString()});
-  $('#eamt').value='';$('#enote').value='';$('#ereimb').checked=false;flash('Expense added for '+nice(sel)+'.')});
+  setItem('expenses',{id:nid(),date:sel,amount:Math.round(amt*100)/100,cat:$('#ecat').value,note:$('#enote').value.trim(),reimb:$('#ereimb').checked,oneTime:$('#eone').checked,at:new Date().toISOString()});
+  $('#eamt').value='';$('#enote').value='';$('#ereimb').checked=false;$('#eone').checked=false;flash('Expense added for '+nice(sel)+'.')});
 $('#planform').addEventListener('submit',e=>{e.preventDefault();setItem('plans',{id:nid(),date:$('#pdate').value,title:$('#ptitle').value.trim(),kind:$('#pkind').value});$('#ptitle').value=''});
 $('#evform').addEventListener('submit',e=>{e.preventDefault();setItem('events',{id:nid(),date:$('#vdate').value,name:$('#vname').value.trim(),notes:$('#vnotes').value.trim()});$('#vname').value='';$('#vnotes').value=''});
 $('#tripform').addEventListener('submit',e=>{e.preventDefault();const s=$('#tstart').value,en=$('#tend').value;if(en<s){flash('Return date is before the leave date.');return}
