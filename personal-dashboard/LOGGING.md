@@ -21,3 +21,17 @@ Housing 4,000 · Groceries 500 · Shopping 500 · Transportation 250 ·
 Health & fitness 450 · Utilities 475 · Travel & entertainment 300 ·
 Personal care, pets & gifts 150 · Dining & drinks 650 · Subscriptions 150 ·
 Insurance 120 · Other cards & fees 150 · Total 7,695
+
+## Monthly import (the budget's source of truth)
+
+Chris uploads actual transactions at the end of each month and also produces a
+monthly income statement & cash flow doc from them. From that upload:
+
+1. Ask about every Venmo, Zelle and cash payment before categorizing it.
+2. Write each transaction as a document in `expenses` with
+   `{date, amount, cat, note, reimb, oneTime, source: "import", month: "YYYY-MM"}`.
+   Treat categories, one-time items and reimbursable work expenses the same way
+   the monthly income statement does, so the two match.
+3. Then delete that month's hand-logged expenses (no `source: "import"`) so
+   nothing is counted twice. Hand-logged spending is only a mid-month estimate.
+4. Report categories over budget and the month's total against $7,695.
