@@ -29,6 +29,7 @@ Each episode folder holds the finished `.mp4`, a `README.md` with a **timed voic
 - `engine/engine.js`: the shared look and teaching structure (3D renderer, callouts, captions, timeline, intro and outro).
 - `NN-name/episode.js`: one system. It defines the 3D parts, how they explode, the 8 callouts, the 4 interaction steps, the big idea and the tip. Copy an existing episode to start a new one.
 - Preview: open `NN-name/index.html` in a browser (it plays live).
+- Thumbnails: `node thumbnails.mjs` writes `thumbnail-vertical.jpg` (Shorts cover) and `thumbnail-landscape.jpg` (1280×720) into each folder.
 - Render: `node render.mjs NN-name` (about 5 min; needs Playwright + ffmpeg). Export stills for thumbnails with `node render.mjs NN-name --stills 72 --out <dir>`.
 
 The videos have a **silent** audio track, so you can add the voiceover and music in YouTube Shorts or CapCut.

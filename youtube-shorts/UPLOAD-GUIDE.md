@@ -7,8 +7,27 @@ Everything you need to publish Episodes 1–4 as YouTube Shorts: the steps, the 
 ## Part 1: One-time channel setup (about 10 min)
 
 1. **Verify your channel** so you can use custom thumbnails, longer videos and links in descriptions: on a computer, go to youtube.com/verify and confirm with a phone number.
-2. **Create a playlist** called **Know Your Home**: YouTube Studio → Content → Playlists → New playlist. Visibility: Public.
-   Playlist description: *Short, animated breakdowns of the systems in your house: every part, what it does, and how the parts work together. Made for everyday homeowners.*
+2. **Create the series playlist.** In YouTube Studio go to Content → Playlists → New playlist, or in the app go to You → Playlists → **+**.
+   - **Title:** `Know Your Home: How Your House Works`
+     The series name keeps it branded, and "How Your House Works" is what people actually search for.
+   - **Description:**
+     ```
+     Ever wondered what's inside the equipment that keeps your home running? Know Your Home breaks down one household system at a time in under 90 seconds, using animated exploded views.
+
+     Every episode covers:
+     ✔ Every major part, labeled and explained in plain English
+     ✔ How the parts work together, step by step
+     ✔ One big idea to remember and one homeowner tip you can act on
+
+     Episodes: AC outdoor unit · Breaker panel · Washing machine · Water heater · more coming
+
+     Made for everyday homeowners, first-time buyers and the curious. Know your home, fix less, worry less.
+     For general education only. Always call a licensed pro for electrical, gas and refrigerant work.
+     ```
+   - **Visibility:** Public. **Order:** Manual, Ep. 1 → 4, so viewers watch in sequence.
+   - **Playlist thumbnail:** after the videos are added, set the cover to Ep. 1. Or use any `thumbnail-landscape.jpg`, if your account shows the playlist image editor.
+   - Optional: in **Customization → Layout**, add the playlist as a section on your channel home page, so new visitors see the whole series.
+   - **When the series grows past about 10 episodes,** keep this playlist as the "watch everything" list and add topic playlists that point to it: **Know Your Home: Electrical** (breaker panel, outlets, GFCI), **Plumbing** (water heater, sump pump, toilet), **HVAC** (AC, furnace, thermostat) and **Appliances** (washer, dishwasher, fridge). A video can be in more than one playlist.
 3. **Channel basics** (optional but helps): Studio → Customization → add a channel description, for example *"Know Your Home: 90-second animated explainers that help homeowners understand the systems in their house."*
 
 ---
@@ -33,13 +52,13 @@ Everything you need to publish Episodes 1–4 as YouTube Shorts: the steps, the 
    - **Description:** paste from below
    - **Visibility:** Public, or Scheduled (see the schedule below)
    - **Audience:** *No, it's not made for kids*
-   - **Add to playlist:** Know Your Home
-5. **Thumbnail:** on the edit screen, tap the thumbnail/cover icon and choose a frame. The **"All the parts" frame at about 1:12** works best, because it shows every labeled part.
+   - **Add to playlist:** Know Your Home: How Your House Works
+5. **Thumbnail:** on the edit screen, tap the thumbnail/cover icon. If you're offered an option to add an image from your phone, pick that episode's **`thumbnail-vertical.jpg`**. If you can only choose a frame from the video, pick the **"All the parts" frame at about 1:12**; it uses the same artwork, without the headline.
 6. Tap **Upload Short**.
 
 ### Option B: YouTube Studio on a computer (more settings)
 1. studio.youtube.com → **Create** → **Upload videos** → drag in the MP4.
-2. **Details tab:** paste the title and description. Under **Playlists**, pick Know Your Home. Under **Audience**, choose *No, it's not made for kids*. Click **Show more** and set:
+2. **Details tab:** paste the title and description. Under **Playlists**, pick *Know Your Home: How Your House Works*. Under **Audience**, choose *No, it's not made for kids*. Click **Show more** and set:
    - **Altered content:** **No**. These are clearly animated illustrations. Change it to *Yes* only if you add realistic AI-generated footage or a cloned voice of a real person.
    - **Paid promotion:** leave unchecked
    - **Tags:** paste from below
@@ -48,6 +67,7 @@ Everything you need to publish Episodes 1–4 as YouTube Shorts: the steps, the 
    - **License:** Standard YouTube License
    - **Comments:** On; sort by *Top*
    - **Shorts remixing:** Allow (free reach)
+   - **Thumbnail** (Details tab): if Studio offers *Upload thumbnail* for the video, use `thumbnail-landscape.jpg`. It's under YouTube's 2 MB limit and makes a strong cover in search and on your channel's Videos tab. Shorts covers are mostly set in the mobile app, so if you only see frame choices here, set the cover from the app as in Option A.
 3. **Video elements:** skip (Shorts don't show end screens or cards).
 4. **Checks:** wait for the copyright check (there's no third-party content, so it should pass).
 5. **Visibility:** Public, or **Schedule** a date and time.
@@ -281,7 +301,7 @@ Do you know how old your water heater is? Check the serial number on the label; 
 - [ ] Audience: not made for kids
 - [ ] Category: Education
 - [ ] Altered content: No
-- [ ] Playlist: Know Your Home
-- [ ] Cover frame chosen (~1:12)
+- [ ] Playlist: Know Your Home: How Your House Works
+- [ ] Cover set (`thumbnail-vertical.jpg`, or the ~1:12 frame)
 - [ ] Scheduled or published
 - [ ] Comment pinned
