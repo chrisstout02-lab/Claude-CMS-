@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Designing an Automotive LiDAR with Claude + Molex MCP — Interactive Demo</title>
+<script src="assets/screenshots.js"></script>
 <style>
   :root{
     --bg:#0e1116; --frame:#f6f5f1; --ink:#1d1f23; --ink2:#5b616b; --ink3:#8a909a;
@@ -692,7 +693,7 @@ const PAGES={
    SCREENSHOTS.catalog = 'assets/molex-catalog-wire-to-board.png';
    Keys: catalog, catalog2, pdfspec, pdfcurve, pdfdraw, tooling, cert, login, distA, distB, agg, email.
    A mapped page shows the image in place of the wireframe. */
-const SCREENSHOTS={};
+const SCREENSHOTS=Object.assign({}, window.DEMO_SCREENSHOTS||{});  // filled by assets/screenshots.js (capture/capture.mjs)
 function pageHTML(k){ return SCREENSHOTS[k] ? `<img src="${SCREENSHOTS[k]}" alt="" style="width:100%;height:100%;object-fit:contain;object-position:top">` : PAGES[k](); }
 const LG={h:0,tabs:0,pdf:0,copy:0,sites:0}; let LGtabs=[];
 function hudRender(){ $('hTime').textContent=LG.h.toFixed(1)+' h'; $('hDay').textContent=Math.min(3,Math.floor(LG.h/8)+1); $('hTabs').textContent=LG.tabs; $('hPdf').textContent=Math.round(LG.pdf); $('hCopy').textContent=Math.round(LG.copy); $('hSites').textContent=LG.sites; }

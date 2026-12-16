@@ -38,3 +38,13 @@ Play/pause (Space), chapters (←/→ or chapter chips), a seekable progress bar
 
 ## Data
 Every part number (the `DEMO-` prefix), spec, derating point and hours estimate is **illustrative sample data**. The product family names are real Molex families. To use live data, replace the `PARTS` object and the `r:` (response) payloads in the `chapters` script in `index.html` with real responses from the Molex MCP or API.
+
+### Capture tool
+`capture/capture.mjs` opens a **visible** Chrome window on your computer and walks through each shot: the molex.com catalog, spec PDF, derating page, drawing and CAD page, plus a distributor page and an aggregator page. You handle any cookie banner, captcha or sign-in yourself, get the view right, then press Enter. It saves PNGs to `assets/` and writes `assets/screenshots.js`, which the demo loads automatically.
+
+```
+cd demos/molex-lidar-mcp/capture
+PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install
+npm run capture            # all shots, or: npm run capture -- agg
+```
+It needs Node 18+ and Google Chrome installed.
