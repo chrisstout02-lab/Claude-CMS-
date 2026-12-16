@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Designing an Automotive LiDAR with Claude + Molex MCP — Interactive Demo</title>
+<style>
+  :root{
+    --bg:#0e1116; --frame:#f6f5f1; --ink:#1d1f23; --ink2:#5b616b; --ink3:#8a909a;
+    --line:#e3e1da; --card:#ffffff; --claude:#c9643f; --claude-soft:#f7e9e2;
+    --mcp:#2563c9; --mcp-soft:#e6eefb; --ok:#1f8a5b; --ok-soft:#e2f3ea; --warn:#b7791f; --warn-soft:#fbf1df;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;}
+  .stage{max-width:1320px;margin:0 auto;padding:18px 18px 28px}
+  .titlebar{display:flex;align-items:center;justify-content:space-between;color:#cfd3da;font-size:13px;margin-bottom:10px;gap:12px;flex-wrap:wrap}
+  .titlebar b{color:#fff;font-size:15px}
+  .disclaimer{font-size:11.5px;color:#9aa1ab;border:1px solid #2a2f38;border-radius:999px;padding:4px 10px}
+
+  /* video frame */
+  .frame{position:relative;aspect-ratio:16/9;background:var(--frame);border-radius:14px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.45);display:grid;grid-template-columns: 42% 58%;grid-template-rows: 44px 1fr;}
+  @media (max-width:900px){ .frame{aspect-ratio:auto;height:auto;grid-template-columns:1fr;grid-template-rows:44px 520px 560px} }
+  .appbar{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:0 16px;border-bottom:1px solid var(--line);background:#fbfaf7;font-size:13px}
+  .dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+  .appbar .brand{font-weight:650;display:flex;align-items:center;gap:8px}
+  .claude-mark{width:20px;height:20px;border-radius:6px;background:var(--claude);display:grid;place-items:center;color:#fff;font-size:12px;font-weight:700}
+  .conn{margin-left:auto;display:flex;align-items:center;gap:8px;background:var(--mcp-soft);color:var(--mcp);padding:4px 10px;border-radius:999px;font-weight:600;font-size:12px}
+  .conn .dot{background:var(--ok);box-shadow:0 0 0 3px rgba(31,138,91,.18)}
+
+  /* chat */
+  .chat{display:flex;flex-direction:column;border-right:1px solid var(--line);min-height:0;background:#fbfaf7}
+  .msgs{flex:1;overflow-y:auto;padding:14px 16px 8px;scroll-behavior:smooth}
+  .msg{margin:0 0 12px;font-size:13px;line-height:1.5;animation:fade .35s ease}
+  .msg.user{background:#ecebe5;border-radius:12px;padding:9px 12px;margin-left:12%}
+  .msg.ai{padding:0 2px}
+  .msg.ai .who{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--ink2);margin-bottom:4px;font-weight:600}
+  .msg.ai p{margin:0 0 7px}
+  .msg.ai ul{margin:0 0 7px;padding-left:18px}
+  .msg.ai li{margin:2px 0}
+  .msg.ai .rv{opacity:0;transform:translateY(4px);transition:opacity .35s, transform .35s}
+  .msg.ai .rv.on{opacity:1;transform:none}
+  .msg table{border-collapse:collapse;width:100%;font-size:11.5px;margin:4px 0 8px}
+  .msg th,.msg td{border-bottom:1px solid var(--line);padding:4px 5px;text-align:left;vertical-align:top}
+  .msg th{color:var(--ink2);font-weight:600}
+  .tag{display:inline-block;font-size:10.5px;padding:1px 7px;border-radius:999px;font-weight:600}
+  .tag.ok{background:var(--ok-soft);color:var(--ok)} .tag.warn{background:var(--warn-soft);color:var(--warn)} .tag.mcp{background:var(--mcp-soft);color:var(--mcp)}
+  .thinking{font-size:12px;color:var(--ink2);display:flex;align-items:center;gap:8px;margin:0 0 10px}
+  .spin{width:12px;height:12px;border:2px solid #d6d3ca;border-top-color:var(--claude);border-radius:50%;animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+  .tool{border:1px solid #cfdcf3;background:#fff;border-radius:10px;margin:0 0 10px;font-size:12px;overflow:hidden;animation:fade .3s ease}
+  .tool .th{display:flex;align-items:center;gap:8px;padding:7px 10px;cursor:pointer;user-select:none}
+  .tool .th .nm{font-family:var(--mono);font-size:11.5px;color:var(--mcp);font-weight:600}
+  .tool .th .srv{font-size:10.5px;color:#fff;background:var(--mcp);border-radius:4px;padding:1px 5px;font-weight:700}
+  .tool .th .st{margin-left:auto;color:var(--ink2);font-size:11px;display:flex;align-items:center;gap:6px}
+  .tool .th .chev{color:var(--ink3);font-size:10px;transition:transform .2s}
+  .tool.open .chev{transform:rotate(90deg)}
+  .tool .tb{display:none;border-top:1px solid #e4ecf8;background:#f7f9fd;padding:8px 10px;font-family:var(--mono);font-size:10.5px;white-space:pre;overflow-x:auto;max-height:220px;overflow-y:auto;color:#2b3340}
+  .tool.open .tb{display:block}
+  .tool .lbl{font-family:inherit;color:var(--ink3);font-size:10px;text-transform:uppercase;letter-spacing:.06em;margin:2px 0}
+  .tool.done .ck{color:var(--ok);font-weight:700}
+
+  .composer{border-top:1px solid var(--line);padding:10px 12px;background:#fbfaf7}
+  .composer .box{border:1px solid #d8d5cc;background:#fff;border-radius:12px;min-height:44px;padding:9px 12px;font-size:13px;color:var(--ink);display:flex;align-items:flex-end;gap:8px}
+  .composer .txt{flex:1;white-space:pre-wrap;line-height:1.45;max-height:90px;overflow:hidden}
+  .composer .ph{color:var(--ink3)}
+  .caret{display:inline-block;width:1.5px;height:15px;background:var(--ink);vertical-align:-2px;animation:blink 1s steps(1) infinite}
+  @keyframes blink{50%{opacity:0}}
+  .send{width:28px;height:28px;border-radius:8px;background:var(--claude);color:#fff;display:grid;place-items:center;font-size:14px;flex:none}
+  .composer .meta{display:flex;gap:8px;margin-top:6px;font-size:11px;color:var(--ink2)}
+  .composer .meta span{background:#efede7;border-radius:6px;padding:2px 7px}
+
+  /* workspace */
+  .ws{display:flex;flex-direction:column;min-height:0;background:var(--frame)}
+  .tabs{display:flex;gap:2px;padding:8px 12px 0;border-bottom:1px solid var(--line)}
+  .tabbtn{font:inherit;font-size:12px;border:none;background:none;padding:7px 11px;border-radius:8px 8px 0 0;color:var(--ink3);cursor:pointer;border-bottom:2px solid transparent}
+  .tabbtn.avail{color:var(--ink2)}
+  .tabbtn.act{color:var(--ink);font-weight:600;border-bottom-color:var(--claude);background:#fff}
+  .tabbtn:disabled{cursor:default;opacity:.45}
+  .panes{flex:1;position:relative;min-height:0}
+  .pane{position:absolute;inset:0;overflow:auto;padding:14px 16px;display:none}
+  .pane.act{display:block;animation:fade .35s ease}
+  .ph-empty{height:100%;display:grid;place-items:center;color:var(--ink3);font-size:13px;text-align:center}
+  h3.pt{margin:0 0 2px;font-size:15px} .sub{color:var(--ink2);font-size:12px;margin:0 0 10px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+  table.t{border-collapse:collapse;width:100%;font-size:11.5px}
+  table.t th,table.t td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  table.t th{color:var(--ink2);font-weight:600;background:#faf9f6}
+  table.t tr.hl td{background:#f1f8f4}
+  table.t tr{transition:background .4s}
+  .mono{font-family:var(--mono);font-size:11px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:11.5px}
+  .kv div:nth-child(odd){color:var(--ink2)}
+  .flag{border-left:3px solid var(--warn);background:var(--warn-soft);padding:6px 9px;border-radius:0 8px 8px 0;font-size:11.5px;margin-top:8px}
+  .good{border-left:3px solid var(--ok);background:var(--ok-soft);padding:6px 9px;border-radius:0 8px 8px 0;font-size:11.5px;margin-top:8px}
+  .score{display:inline-block;height:7px;border-radius:4px;background:var(--mcp);vertical-align:middle}
+
+  /* diagram */
+  svg text{font-family:inherit}
+  .mk{cursor:pointer}
+  .mk circle.ring{transition:fill .4s, stroke .4s}
+  .mk.pending circle.ring{fill:#fff;stroke:#b5b1a6}
+  .mk.active circle.ring{fill:var(--mcp-soft);stroke:var(--mcp)}
+  .mk.active circle.pulse{animation:pulse 1.4s ease-out infinite;transform-origin:center;transform-box:fill-box}
+  .mk.selected circle.ring{fill:var(--ok);stroke:var(--ok)}
+  .mk.selected text.id{fill:#fff}
+  .mk .lab{opacity:0;transition:opacity .4s}
+  .mk .lab text{paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+  .mk.selected .lab{opacity:1}
+  @keyframes pulse{from{opacity:.7;transform:scale(1)}to{opacity:0;transform:scale(2.2)}}
+  .pop{position:absolute;z-index:5;background:#fff;border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.15);border-radius:10px;padding:10px 12px;font-size:12px;width:270px;display:none}
+  .pop h4{margin:0 0 4px;font-size:13px}
+
+  /* caption + overlays */
+  .caption{position:absolute;left:71%;bottom:16px;transform:translateX(-50%);max-width:54%;width:max-content;background:rgba(14,17,22,.86);color:#fff;font-size:14px;line-height:1.4;padding:8px 14px;border-radius:8px;text-align:center;pointer-events:none;transition:opacity .4s;z-index:6}
+  .caption:empty{opacity:0}
+  .overlay{position:absolute;inset:0;z-index:10;background:linear-gradient(135deg,rgba(14,17,22,.92),rgba(30,36,46,.92));color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px}
+  .overlay.hide{display:none}
+  .overlay h1{font-size:clamp(20px,3vw,34px);margin:0 0 8px;max-width:820px;line-height:1.2}
+  .overlay p{color:#c3c8d0;max-width:680px;margin:0 0 20px;font-size:14.5px;line-height:1.5}
+  .bigplay{font:inherit;font-size:15px;font-weight:650;background:var(--claude);color:#fff;border:none;border-radius:999px;padding:12px 24px;cursor:pointer;display:inline-flex;gap:10px;align-items:center}
+  .ghost{font:inherit;font-size:14px;background:transparent;color:#fff;border:1px solid #5a6270;border-radius:999px;padding:11px 20px;cursor:pointer;margin-left:10px}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:22px}
+  .chips span{font-size:12px;border:1px solid #3d4450;border-radius:999px;padding:4px 10px;color:#d5d9df}
+
+  /* controls */
+  .controls{margin-top:12px;color:#cfd3da;font-size:12.5px}
+  .bar{position:relative;height:8px;background:#2a2f38;border-radius:4px;cursor:pointer;margin:6px 0 10px}
+  .bar .fill{position:absolute;left:0;top:0;bottom:0;background:var(--claude);border-radius:4px;width:0;transition:width .3s}
+  .bar .tick{position:absolute;top:-3px;width:2px;height:14px;background:#5a6270}
+  .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .cbtn{font:inherit;font-size:12.5px;background:#1c2129;color:#e6e8eb;border:1px solid #2f3540;border-radius:8px;padding:6px 11px;cursor:pointer}
+  .cbtn:hover{background:#252b35}
+  .chapters{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+  .chap{font:inherit;font-size:12px;background:transparent;color:#aeb4bd;border:1px solid #2f3540;border-radius:999px;padding:5px 11px;cursor:pointer}
+  .chap.act{background:#2a2f38;color:#fff;border-color:var(--claude)}
+  .chap.done{color:#e6e8eb}
+  .hint{margin-left:auto;color:#7d8490;font-size:11.5px}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="titlebar">
+    <div><b>Designing an automotive LiDAR with Claude + Molex MCP</b> &nbsp;·&nbsp; interactive walkthrough</div>
+    <div class="disclaimer">Concept demo · part numbers and specs are illustrative sample data, not live catalog output</div>
+  </div>
+
+  <div class="frame" id="frame">
+    <div class="appbar">
+      <div class="brand"><div class="claude-mark">✳</div>Claude</div>
+      <span style="color:var(--ink3)">/</span><span style="color:var(--ink2)">LiDAR-905 interconnect design</span>
+      <div class="conn"><span class="dot"></span>Molex Product Data MCP · connected</div>
+    </div>
+
+    <section class="chat">
+      <div class="msgs" id="msgs"></div>
+      <div class="composer">
+        <div class="box"><div class="txt" id="ctext"><span class="ph">Describe your design…</span></div><div class="send">↑</div></div>
+        <div class="meta"><span>🔌 molex-product-data</span><span>12 tools available</span></div>
+      </div>
+    </section>
+
+    <section class="ws">
+      <div class="tabs" id="tabs"></div>
+      <div class="panes" id="panes"></div>
+    </section>
+
+    <div class="caption" id="caption"></div>
+    <div class="pop" id="pop"></div>
+
+    <div class="overlay" id="startOv">
+      <div class="chips"><span>Automotive LiDAR · 905 nm flash</span><span>5 interconnect points</span><span>Molex MCP as live data source</span></div>
+      <h1>From a plain-language brief to a validated connector BOM — in one conversation</h1>
+      <p>Watch an engineer use Claude with a Molex product-data MCP server connected. Claude maps the interconnect architecture, runs parametric searches, reads drawings and derating curves, checks mating parts and compliance, and hands off CAD and a sample-ready BOM.</p>
+      <div><button class="bigplay" id="bigPlay">▶ Play demo <span style="opacity:.7;font-weight:400">~3 min</span></button><button class="ghost" id="skipToEnd">Jump to finished design</button></div>
+    </div>
+    <div class="overlay hide" id="endOv">
+      <h1>5 connectors selected, validated and sample-ready</h1>
+      <p>Requirements → architecture → parametric search → drawings &amp; derating → mating parts &amp; compliance → CAD &amp; BOM. Every number came from the connected product-data source, not memory, and every step can be inspected.</p>
+      <div><button class="bigplay" id="explore">Explore the design</button><button class="ghost" id="replay">↺ Replay</button></div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="bar" id="bar"><div class="fill" id="fill"></div></div>
+    <div class="row">
+      <button class="cbtn" id="prev">⏮</button>
+      <button class="cbtn" id="pp" style="min-width:78px">▶ Play</button>
+      <button class="cbtn" id="next">⏭</button>
+      <button class="cbtn" id="spd">1×</button>
+      <span id="chapLabel"></span>
+      <span class="hint">Space: play/pause · ←/→: chapters · click tool cards to inspect MCP calls · click C1–C5 on the diagram</span>
+    </div>
+    <div class="chapters" id="chapters"></div>
+  </div>
+</div>
+
+<script>
+/* =====================================================================
+   DATA — illustrative sample data. Replace with real responses from the
+   Molex product-data MCP / API to turn this into a live-data demo.
+   ===================================================================== */
+const PARTS = {
+  C1:{id:'C1', name:'Vehicle I/O', family:'MX-DaSH', desc:'Sealed hybrid wire-to-board header — power + signal + multi-gig data in one connector', pn:'DEMO-MXD-1208',
+      req:'12 V / 2.4 A worst-case, 2.5GBASE-T1, wake + sync; sealed; −40…+105 °C',
+      attrs:{'Circuits':'8 (2 power · 4 signal · 1 shielded data pair)','Power contact rating':'up to 8 A (25 °C, illustrative)','Data rate':'multi-gig automotive Ethernet','Sealing':'IP6K7 / IP6K9K (mated)','Operating temp':'−40 to +125 °C','Termination':'Through-hole, right angle','Contact plating':'Gold (data/signal), tin (power)','Mating cycles':'25','Qualification':'USCAR-2 class (illustrative)','Lifecycle':'Active'}},
+  C2:{id:'C2', name:'Receiver ↔ Main', family:'SlimStack', desc:'Fine-pitch board-to-board, 0.40 mm, 40 ckt, 3.0 mm stack', pn:'DEMO-SS-0440',
+      req:'MIPI CSI-2 4-lane @ 2.5 Gb/s/lane + I²C + power; low profile',
+      attrs:{'Pitch':'0.40 mm','Circuits':'40','Mated stack height':'3.0 mm','Current':'0.3 A/contact','Data':'S-parameter model available','Operating temp':'−40 to +105 °C'}},
+  C3:{id:'C3', name:'Emitter ↔ Main', family:'Easy-On FFC/FPC', desc:'0.50 mm FPC connector, 30 ckt, back-flip ZIF actuator', pn:'DEMO-EO-0530',
+      req:'LVDS trigger, driver config SPI, bias rails; flex routing around optics',
+      attrs:{'Pitch':'0.50 mm','Circuits':'30','Actuator':'Back-flip ZIF','Height':'2.0 mm','Current':'0.5 A/contact','Operating temp':'−40 to +105 °C'}},
+  C4:{id:'C4', name:'Power → Emitter', family:'Micro-Lock Plus', desc:'2.00 mm wire-to-board, 6 ckt, positive lock', pn:'DEMO-MLP-2006',
+      req:'Laser-driver HV rail, 3–5 A pulsed; vibration resistant',
+      attrs:{'Pitch':'2.00 mm','Circuits':'6','Current':'up to 3.0 A/ckt (illustrative)','Lock':'Positive lock + TPA','Operating temp':'−40 to +105 °C'}},
+  C5:{id:'C5', name:'Window heater', family:'Pico-Clasp', desc:'1.00 mm wire-to-board, 4 ckt', pn:'DEMO-PC-1004',
+      req:'Heater 1.5 A + NTC sense; compact and low cost',
+      attrs:{'Pitch':'1.00 mm','Circuits':'4','Current':'up to 1.0 A/ckt → 2 ckts paralleled for heater','Lock':'Friction lock + inner latch','Operating temp':'−40 to +105 °C'}},
+};
+
+/* =====================================================================
+   PANELS (right-hand "design workspace")
+   ===================================================================== */
+const TABS=[['arch','Architecture'],['compare','Compare'],['part','Part detail'],['validate','Validation'],['bom','BOM & handoff']];
+const tabsEl=document.getElementById('tabs'), panesEl=document.getElementById('panes');
+const panes={};
+TABS.forEach(([k,l])=>{
+  const b=document.createElement('button'); b.className='tabbtn'; b.textContent=l; b.disabled=true; b.dataset.k=k;
+  b.onclick=()=>showTab(k); tabsEl.appendChild(b);
+  const p=document.createElement('div'); p.className='pane'; p.id='pane-'+k; panesEl.appendChild(p); panes[k]=p;
+});
+function resetPanels(){
+  TABS.forEach(([k])=>{panes[k].innerHTML=''; tabBtn(k).disabled=true; tabBtn(k).classList.remove('avail','act'); panes[k].classList.remove('act');});
+  panes.arch.innerHTML='<div class="ph-empty">The design workspace fills in as Claude works.</div>';
+  tabBtn('arch').disabled=false; showTab('arch');
+}
+const tabBtn=k=>tabsEl.querySelector(`[data-k="${k}"]`);
+function showTab(k){ TABS.forEach(([x])=>{panes[x].classList.toggle('act',x===k); tabBtn(x).classList.toggle('act',x===k);}); hidePop(); }
+function enable(k){ const b=tabBtn(k); b.disabled=false; b.classList.add('avail'); }
+
+function diagramSVG(){
+  const mk=(id,x,y,lx,ly,anchor='start')=>`
+   <g class="mk pending" id="mk-${id}" data-id="${id}" transform="translate(${x},${y})">
+     <circle class="pulse" r="13" fill="none" stroke="#2563c9" stroke-width="2" opacity="0"/>
+     <circle class="ring" r="13" stroke-width="2"/>
+     <text class="id" text-anchor="middle" dy="4" font-size="10.5" font-weight="700" fill="#1d1f23">${id}</text>
+     <g class="lab"><text x="${lx}" y="${ly}" text-anchor="${anchor}" font-size="10.5" font-weight="700" fill="#1f8a5b">${PARTS[id].family}</text></g>
+   </g>`;
+  const box=(x,y,w,h,t,s,c='#ffffff')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="${c}" stroke="#b9b5aa"/>
+    <text x="${x+10}" y="${y+20}" font-size="12" font-weight="650" fill="#1d1f23">${t}</text>
+    <text x="${x+10}" y="${y+36}" font-size="10" fill="#5b616b">${s}</text>`;
+  return `<svg viewBox="0 0 700 380" width="100%" style="display:block">
+    <defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#bcd3f0" stroke-width="2"/></pattern></defs>
+    <rect x="16" y="18" width="604" height="344" rx="18" fill="#efede6" stroke="#9e9a8f" stroke-dasharray="5 4"/>
+    <text x="30" y="352" font-size="10.5" fill="#7a7f88">LiDAR housing · sealed IP6K9K · −40…+105 °C ambient</text>
+    <rect x="28" y="60" width="16" height="262" rx="3" fill="url(#hatch)" stroke="#7aa5dc"/>
+    <text transform="translate(40,350) rotate(-90)" font-size="10" fill="#2563c9" x="40">heated optical window</text>
+    <!-- links -->
+    <path d="M44 191 H300" stroke="#c98f3f" stroke-width="2.5" fill="none"/>
+    <path d="M250 100 H300" stroke="#6b7280" stroke-width="5" fill="none"/>
+    <path d="M250 268 H300" stroke="#6b7280" stroke-width="5" fill="none"/>
+    <path d="M545 120 V40 H200 V60" stroke="#c94f3f" stroke-width="2.5" fill="none"/>
+    <path d="M460 190 H490" stroke="#6b7280" stroke-width="5" fill="none"/>
+    <path d="M600 190 H690" stroke="#1d1f23" stroke-width="7" fill="none" stroke-linecap="round"/>
+    <text x="628" y="240" font-size="10" fill="#1d1f23">vehicle harness</text><text x="628" y="253" font-size="10" fill="#5b616b">→ zonal ECU</text>
+    ${box(70,60,180,110,'Emitter board','VCSEL array · laser driver')}
+    ${box(70,212,180,110,'Receiver board','SPAD array · TDC')}
+    ${box(300,60,160,262,'Main board','SoC / FPGA · point cloud')}
+    <text x="310" y="112" font-size="10" fill="#5b616b">DDR · flash · timing</text>
+    ${box(490,120,110,140,'Power & I/O','DC-DC · ESD · PHY')}
+    <text x="500" y="172" font-size="10" fill="#5b616b">2.5GBASE-T1</text>
+    ${mk('C1',612,190,0,32,'middle')}
+    ${mk('C2',275,268,-18,30,'end')}
+    ${mk('C3',275,100,-18,-18,'end')}
+    ${mk('C4',200,40,18,-6)}
+    ${mk('C5',62,191,18,-12)}
+  </svg>`;
+}
+function setMk(id,state){ const m=document.getElementById('mk-'+id); if(m) m.setAttribute('class','mk '+state); }
+
+const pop=document.getElementById('pop');
+function hidePop(){pop.style.display='none';}
+document.addEventListener('click',e=>{
+  const m=e.target.closest('.mk');
+  if(!m){ if(!e.target.closest('.pop')) hidePop(); return; }
+  const id=m.dataset.id, P=PARTS[id], sel=m.classList.contains('selected');
+  const fr=document.getElementById('frame').getBoundingClientRect(), r=m.getBoundingClientRect();
+  pop.innerHTML=`<h4>${id} · ${P.name}</h4><div style="color:#5b616b;margin-bottom:6px">${P.req}</div>`+
+    (sel?`<div><span class="tag ok">Selected</span> <b>${P.family}</b> <span class="mono">${P.pn}</span></div><div style="margin-top:4px">${P.desc}</div>
+     <div class="kv" style="margin-top:6px">${Object.entries(P.attrs).slice(0,5).map(([k,v])=>`<div>${k}</div><div>${v}</div>`).join('')}</div>`
+     :`<span class="tag warn">Not yet selected</span>`);
+  pop.style.display='block';
+  let left=r.left-fr.left+28, top=r.top-fr.top-10; if(left>fr.width*0.6) left=r.left-fr.left-282;
+  left=Math.min(left, fr.width-290); top=Math.min(top, fr.height-220);
+  pop.style.left=left+'px'; pop.style.top=top+'px';
+});
+
+const PANEL={
+  arch(){
+    panes.arch.innerHTML=`<h3 class="pt">Interconnect architecture</h3><p class="sub">905 nm flash LiDAR · 5 connection points identified from the Molex application guide for automotive LiDAR</p>
+      <div class="card" style="padding:6px">${diagramSVG()}</div><div id="reqWrap"></div>`;
+    enable('arch'); showTab('arch');
+  },
+  activate(ids){ ids.forEach(i=>setMk(i,'active')); showTab('arch'); },
+  reqs(){
+    const rows=[
+      ['C1','Vehicle I/O','12 V, 2.4 A worst case (9 V crank) · 2.5GBASE-T1 · wake/sync','Sealed IP6K9K, vibration, −40…+105 °C'],
+      ['C2','Receiver ↔ Main','MIPI CSI-2 ×4 @ 2.5 Gb/s/lane · I²C · 3V3','≤ 3 mm stack, 40 ckt, controlled impedance'],
+      ['C3','Emitter ↔ Main','LVDS trigger · SPI · bias rails · ~30 ckt','Flex routing around optics, ZIF'],
+      ['C4','Power → Emitter','HV rail for laser driver, 3–5 A pulsed','Positive lock, wire-to-board'],
+      ['C5','Window heater','1.5 A heater + NTC','Compact, low cost']];
+    document.getElementById('reqWrap').innerHTML=`<div class="card"><b style="font-size:12.5px">Derived requirements</b>
+      <table class="t" style="margin-top:6px"><tr><th>#</th><th>Interface</th><th>Electrical</th><th>Mechanical / environment</th></tr>
+      ${rows.map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')}</table></div>`;
+    showTab('arch');
+  },
+  compare(){
+    const rows=[
+      ['MX-DaSH hybrid (1 connector)','DEMO-MXD-1208','✓ multi-gig','2 × 8 A','IP6K9K','125 °C','1',95],
+      ['HSAUTOLINK II + MX150 (2 connectors)','DEMO-HSA2 + DEMO-MX150-04','✓ 1000BASE-T1 / multi-gig','4 × 14 A','IP6K9K','125 °C','2',78],
+      ['Mini50 sealed + HSAUTOLINK II','DEMO-M50S-06 + DEMO-HSA2','✓','2 × 5 A','IP6K7','105 °C','2',64]];
+    panes.compare.innerHTML=`<h3 class="pt">C1 · Vehicle I/O — candidate comparison</h3><p class="sub">molex.search_parts → 3 matching solutions · ranked by Claude against your requirements</p>
+      <div class="card"><table class="t" id="cmpT"><tr><th>Solution</th><th>Data</th><th>Power</th><th>Seal</th><th>Max temp</th><th>Parts</th><th>Fit</th></tr>
+      ${rows.map((r,i)=>`<tr id="cmp${i}"><td><b>${r[0]}</b><div class="mono" style="color:#8a909a">${r[1]}</div></td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td><td>${r[5]}</td><td>${r[6]}</td>
+        <td style="min-width:90px"><span class="score" style="width:${r[7]*0.6}px"></span> ${r[7]}</td></tr>`).join('')}</table></div>
+      <div class="good" id="cmpPick" style="display:none"><b>Recommendation: MX-DaSH hybrid.</b> One sealed connector carries power, signals and the multi-gig Ethernet pair — fewer parts, one seal interface, smaller housing wall cut-out.</div>
+      <div class="flag" id="cmpAlt" style="display:none"><b>Fallback:</b> HSAUTOLINK II + MX150 if your harness supplier or OEM prefers separate data and power connectors.</div>`;
+    enable('compare'); showTab('compare');
+  },
+  pick(){ const r=document.getElementById('cmp0'); if(r) r.classList.add('hl'); ['cmpPick','cmpAlt'].forEach(i=>{const e=document.getElementById(i); if(e) e.style.display='block';}); },
+  part(){
+    const P=PARTS.C1;
+    panes.part.innerHTML=`<h3 class="pt">${P.family} · <span class="mono" style="font-size:13px">${P.pn}</span> <span class="tag ok">Active</span></h3>
+      <p class="sub">${P.desc}</p>
+      <div class="grid2"><div class="card"><b style="font-size:12.5px">Key attributes</b><div class="kv" style="margin-top:6px">${Object.entries(P.attrs).map(([k,v])=>`<div>${k}</div><div>${v}</div>`).join('')}</div></div>
+      <div class="card" id="drawCard"><b style="font-size:12.5px">Drawing</b><div class="ph-empty" style="height:150px">fetching…</div></div></div>
+      <div class="card" id="derCard"><b style="font-size:12.5px">Current derating</b><div class="ph-empty" style="height:120px">fetching…</div></div>`;
+    enable('part'); showTab('part');
+  },
+  drawing(){
+    document.getElementById('drawCard').innerHTML=`<b style="font-size:12.5px">Drawing <span class="tag mcp">get_drawing</span></b>
+    <svg viewBox="0 0 300 190" width="100%" style="margin-top:4px;background:#fcfcfa;border:1px solid #e3e1da;border-radius:6px">
+      <g stroke="#1d1f23" fill="none" stroke-width="1.2">
+        <rect x="40" y="40" width="150" height="72" rx="8"/>
+        <rect x="48" y="48" width="134" height="56" rx="5" stroke-dasharray="3 2"/>
+        <rect x="58" y="58" width="22" height="16" rx="2"/><rect x="58" y="80" width="22" height="16" rx="2"/>
+        <circle cx="96" cy="66" r="4"/><circle cx="112" cy="66" r="4"/><circle cx="96" cy="88" r="4"/><circle cx="112" cy="88" r="4"/>
+        <rect x="130" y="60" width="40" height="34" rx="3"/><circle cx="143" cy="77" r="4"/><circle cx="157" cy="77" r="4"/>
+        <rect x="215" y="40" width="50" height="72" rx="4"/><line x1="215" y1="56" x2="265" y2="56"/><line x1="240" y1="112" x2="240" y2="132"/><line x1="252" y1="112" x2="252" y2="132"/>
+      </g>
+      <g stroke="#2563c9" stroke-width=".8" fill="#2563c9" font-size="8.5">
+        <line x1="40" y1="128" x2="190" y2="128"/><line x1="40" y1="122" x2="40" y2="134"/><line x1="190" y1="122" x2="190" y2="134"/>
+        <text x="100" y="140" stroke="none">28.0 ±0.2</text>
+        <line x1="26" y1="40" x2="26" y2="112"/><line x1="20" y1="40" x2="32" y2="40"/><line x1="20" y1="112" x2="32" y2="112"/>
+        <text x="4" y="80" stroke="none">13.5</text>
+        <line x1="96" y1="30" x2="112" y2="30"/><text x="92" y="26" stroke="none">3.0 pitch</text>
+        <line x1="270" y1="40" x2="270" y2="132"/><text x="273" y="90" stroke="none">17.2</text>
+      </g>
+      <text x="58" y="56" font-size="6.5" fill="#5b616b">PWR</text><text x="92" y="56" font-size="6.5" fill="#5b616b">SIG</text><text x="132" y="57" font-size="6.5" fill="#5b616b">DATA (shielded)</text>
+      <text x="228" y="34" font-size="7.5" fill="#5b616b">SIDE</text><text x="100" y="34" font-size="7.5" fill="#5b616b"></text>
+      <rect x="0" y="160" width="300" height="30" fill="#f1efe9"/><text x="8" y="174" font-size="8" fill="#1d1f23" font-weight="700">DEMO-MXD-1208 · 8 CKT HYBRID HEADER, R/A, SEALED</text>
+      <text x="8" y="185" font-size="7" fill="#8a909a">ILLUSTRATIVE DRAWING · NOT TO SCALE · mm · PCB keep-out 2.5 mm around shroud</text>
+    </svg>`;
+  },
+  derating(){
+    const pts=[[20,8],[60,7.4],[85,6.1],[95,5.4],[105,4.6],[115,3.4],[125,1.8]];
+    const X=t=>30+(t-20)/(125-20)*400, Y=a=>110-a/9*95;
+    const path=pts.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join(' ');
+    document.getElementById('derCard').innerHTML=`<b style="font-size:12.5px">Current derating · power contacts <span class="tag mcp">get_derating_curve</span></b>
+    <svg viewBox="0 0 450 135" width="100%" style="margin-top:4px">
+      ${[0,3,6,9].map(a=>`<line x1="30" x2="430" y1="${Y(a)}" y2="${Y(a)}" stroke="#ece9e1"/><text x="24" y="${Y(a)+3}" font-size="8" text-anchor="end" fill="#8a909a">${a} A</text>`).join('')}
+      ${[20,40,60,80,100,125].map(t=>`<text x="${X(t)}" y="124" font-size="8" text-anchor="middle" fill="#8a909a">${t}°C</text>`).join('')}
+      <path d="${path}" fill="none" stroke="#2563c9" stroke-width="2"/>
+      <line x1="${X(95)}" x2="${X(95)}" y1="${Y(0)}" y2="${Y(9)}" stroke="#b7791f" stroke-dasharray="3 3"/>
+      <text x="${X(95)+4}" y="${Y(8.6)}" font-size="8.5" fill="#b7791f">95 °C ambient behind grille</text>
+      <line x1="${X(95)}" x2="${X(95)}" y1="${Y(2.4)}" y2="${Y(5.4)}" stroke="#1f8a5b" stroke-width="2"/>
+      <circle cx="${X(95)}" cy="${Y(2.4)}" r="4" fill="#c9643f"/><text x="${X(95)+7}" y="${Y(2.4)+3}" font-size="8.5" fill="#c9643f">your load 2.4 A</text>
+      <circle cx="${X(95)}" cy="${Y(5.4)}" r="3.5" fill="#2563c9"/><text x="${X(95)+7}" y="${Y(5.4)-3}" font-size="8.5" fill="#2563c9">rated 5.4 A</text>
+      <text x="${X(95)-7}" y="${Y(3.9)+3}" font-size="8.5" text-anchor="end" fill="#1f8a5b" font-weight="700">55 % margin</text>
+    </svg>`;
+  },
+  internal(){ ['C2','C3','C4','C5'].forEach(i=>setMk(i,'selected')); showTab('arch'); },
+  validate(){
+    const L=[['C1','MX-DaSH','Receptacle DEMO-MXD-R08, female terminals ×8, wire seals, TPA; crimp tool DEMO-CT-63','RoHS ✓ REACH ✓','STEP · footprint · S-params'],
+      ['C2','SlimStack','Mating plug DEMO-SS-0440P','RoHS ✓ REACH ✓','STEP · footprint · S-params'],
+      ['C3','Easy-On FFC/FPC','Custom FPC per design guide (0.30 mm thick, stiffener)','RoHS ✓ REACH ✓','STEP · footprint · FPC guide'],
+      ['C4','Micro-Lock Plus','Receptacle DEMO-MLP-R06, terminals ×6 (reel / loose)','RoHS ✓ REACH ✓','STEP · footprint'],
+      ['C5','Pico-Clasp','Receptacle DEMO-PC-R04, terminals ×4','RoHS ✓ REACH ✓','STEP · footprint']];
+    panes.validate.innerHTML=`<h3 class="pt">Validation</h3><p class="sub">Mating parts, accessories, compliance, lifecycle and design models — pulled for every selected connector</p>
+      <div class="card"><table class="t"><tr><th>#</th><th>Family</th><th>Mating parts &amp; tooling</th><th>Compliance</th><th>Lifecycle</th><th>Models</th></tr>
+      ${L.map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td><span class="tag ok">Active</span></td><td>${r[4]}</td></tr>`).join('')}</table></div>
+      <div class="good"><b>All 5 connectors Active, RoHS/REACH compliant, rated ≥ 105 °C.</b> Mating parts, terminals, seals and application tooling are resolved.</div>
+      <div class="flag"><b>Flag 1 · C1:</b> needs dedicated crimp tooling — added to the prototype BOM.<br><b>Flag 2 · C4:</b> terminals ship on reel by default — order loose-piece for prototype hand-crimping.<br><b>Flag 3 · C2:</b> run the S-parameter model in your channel simulation for the 2.5 Gb/s MIPI lanes.</div>`;
+    enable('validate'); showTab('validate');
+  },
+  bom(){
+    const B=[['C1','DEMO-MXD-1208','MX-DaSH hybrid header, 8 ckt, sealed, R/A','1'],['C1','DEMO-MXD-R08','MX-DaSH receptacle housing (harness side)','1'],['C1','DEMO-MXD-T01','Female terminals + wire seals','8'],
+      ['C2','DEMO-SS-0440','SlimStack receptacle, 0.40 mm, 40 ckt','1'],['C2','DEMO-SS-0440P','SlimStack plug, 3.0 mm stack','1'],
+      ['C3','DEMO-EO-0530','Easy-On FPC connector, 0.50 mm, 30 ckt, ZIF','2'],
+      ['C4','DEMO-MLP-2006','Micro-Lock Plus header, 2.00 mm, 6 ckt','1'],['C4','DEMO-MLP-R06','Micro-Lock Plus receptacle + terminals','1'],
+      ['C5','DEMO-PC-1004','Pico-Clasp header, 1.00 mm, 4 ckt','1'],['C5','DEMO-PC-R04','Pico-Clasp receptacle + terminals','1']];
+    const T=[['Search & filter catalogs',6],['Read datasheets & drawings',8],['Find mating parts & tooling',3],['Compliance & lifecycle checks',2],['BOM, CAD & sample requests',3]];
+    panes.bom.innerHTML=`<h3 class="pt">Connector BOM &amp; engineering handoff</h3><p class="sub">Generated by molex.build_bom · per LiDAR module</p>
+      <div class="card"><table class="t"><tr><th>#</th><th>Part number</th><th>Description</th><th>Qty</th></tr>
+      ${B.map(r=>`<tr><td>${r[0]}</td><td class="mono">${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')}</table></div>
+      <div class="grid2">
+        <div class="card"><b style="font-size:12.5px">Handoff package</b>
+          <div style="font-size:11.5px;line-height:1.9;margin-top:4px">📦 STEP models ×10 → mechanical CAD<br>🧩 PCB footprints + symbols (Altium / KiCad)<br>📈 S-parameter models (C1, C2) → SI sim<br>📄 Drawings &amp; product specs (PDF)<br>🧪 Sample request draft — 10 modules</div></div>
+        <div class="card"><b style="font-size:12.5px">Engineering hours · illustrative estimate</b>
+          <div style="font-size:11px;margin-top:6px">${T.map(([k,h])=>`<div style="margin-bottom:5px"><div style="color:#5b616b">${k}</div>
+            <div style="display:flex;align-items:center;gap:6px"><span style="height:7px;border-radius:4px;background:#c4c0b6;width:${h*12}px"></span><span>${h} h</span><span style="height:7px;border-radius:4px;background:#c9643f;width:5px;margin-left:8px"></span><span style="color:#c9643f">min</span></div></div>`).join('')}
+          <div style="margin-top:6px"><b>~22 h manual → ~30 min with Claude + MCP</b></div></div></div>
+      </div>`;
+    enable('bom'); showTab('bom');
+  },
+};
+
+/* =====================================================================
+   SCRIPT — chapters of the "video"
+   ===================================================================== */
+const J=o=>JSON.stringify(o,null,2);
+const chapters=[
+ {title:'1 · The brief', steps:[
+  {t:'cap', x:'An engineer starts with a plain-language brief — no catalog browsing, no filter menus.'},
+  {t:'user', x:"I'm designing a 905 nm flash LiDAR for ADAS, mounted behind the grille. Inside: an emitter board (laser driver + VCSEL array), a SPAD receiver board, a main SoC board, and a heated front window. It needs 12 V power and 2.5 Gb/s automotive Ethernet to the zonal controller. Help me architect the interconnects and pick Molex connectors."},
+  {t:'think', x:'Planning interconnect architecture…', ms:1400},
+  {t:'cap', x:'Claude reaches into the Molex MCP server for application guidance specific to automotive LiDAR.'},
+  {t:'tool', n:'get_application_guide', a:{application:'automotive_lidar', mounting:'exterior_grille', interfaces:['12V_power','2.5GBASE-T1']},
+   r:{application:'Automotive LiDAR', environment_profile:{temp_c:'-40..+105', sealing:'IP6K7 / IP6K9K', vibration:'severe, body-mounted'},
+      typical_interconnects:['vehicle_io_hybrid','board_to_board_high_speed','fpc_to_emitter','internal_power_wtb','heater_wtb'],
+      recommended_families:['MX-DaSH','HSAUTOLINK II','MX150','SlimStack','Easy-On FFC/FPC','Micro-Lock Plus','Pico-Clasp']}, s:'5 interconnect types · 7 families', ms:1600},
+  {t:'panel', f:'arch'},
+  {t:'ai', h:`<p>Here's the interconnect map for your module. Based on the Molex automotive-LiDAR application guide, there are <b>five connection points</b>:</p>
+   <ul><li><b>C1</b> Vehicle I/O: power, wake/sync and multi-gig Ethernet through a sealed wall</li><li><b>C2</b> Receiver ↔ Main: high-speed board-to-board</li><li><b>C3</b> Emitter ↔ Main: flex interconnect around the optics</li><li><b>C4</b> Power → Emitter: laser-driver HV rail</li><li><b>C5</b> Window heater + NTC</li></ul>
+   <p>Before I search, tell me your power budget and worst-case ambient.</p>`},
+  {t:'act', ids:['C1','C2','C3','C4','C5']},
+ ]},
+ {title:'2 · Requirements', steps:[
+  {t:'cap', x:'Claude turns a few numbers into engineering requirements for each connection.'},
+  {t:'user', x:'About 22 W peak. Ambient behind the grille can reach 95 °C.'},
+  {t:'think', x:'Deriving electrical and environmental requirements…', ms:1300},
+  {t:'panel', f:'reqs'},
+  {t:'ai', h:`<p>Requirements are in the workspace. The key derivations:</p>
+   <ul><li><b>C1 power:</b> 22 W ÷ 12 V ≈ 1.8 A nominal, but at a <b>9 V cold-crank</b> that's <b>2.4 A</b>. I'll size for that across temperature.</li>
+   <li><b>C2:</b> 4-lane MIPI CSI-2 at 2.5 Gb/s/lane, so I need a fine-pitch board-to-board with an S-parameter model.</li>
+   <li><b>Environment:</b> 95 °C ambient plus self-heating means I'll filter for <b>≥ 105 °C</b> parts and prefer 125 °C for C1.</li></ul>`},
+ ]},
+ {title:'3 · Parametric search', steps:[
+  {t:'cap', x:'Instead of a dozen filter clicks, one request becomes a structured parametric search.'},
+  {t:'user', x:"Start with the vehicle connector. I'd rather use one sealed connector than two if possible."},
+  {t:'tool', n:'search_parts', a:{category:'wire_to_board', sealed:true, ip_rating_min:'IP6K7', data_rate_min_gbps:2.5, power_circuits_min:2, current_per_circuit_min_a:2.4, temp_max_c_min:105, market:'automotive'},
+   r:{count:3, results:[{solution:'MX-DaSH hybrid', parts:['DEMO-MXD-1208'], connectors:1},{solution:'HSAUTOLINK II + MX150', parts:['DEMO-HSA2','DEMO-MX150-04'], connectors:2},{solution:'Mini50 sealed + HSAUTOLINK II', parts:['DEMO-M50S-06','DEMO-HSA2'], connectors:2}]}, s:'3 solutions', ms:1500},
+  {t:'tool', n:'compare_parts', a:{parts:['DEMO-MXD-1208','DEMO-HSA2+DEMO-MX150-04','DEMO-M50S-06+DEMO-HSA2'], against:'requirements.C1'},
+   r:{criteria:['data_rate','power_rating','sealing','temp_max','part_count','footprint'], ranking:['DEMO-MXD-1208','DEMO-HSA2+DEMO-MX150-04','DEMO-M50S-06+DEMO-HSA2']}, s:'ranked', ms:1100},
+  {t:'panel', f:'compare'},
+  {t:'pause', ms:900},
+  {t:'panel', f:'pick'},
+  {t:'ai', h:`<p>I recommend <b>MX-DaSH</b>. It's a single sealed hybrid connector that carries both power circuits, the signal lines and the shielded multi-gig Ethernet pair.</p>
+   <ul><li>It's 1 connector instead of 2, so there's one seal interface and a smaller wall cut-out.</li><li>It's rated to 125 °C, which gives headroom over your 95 °C ambient.</li></ul>
+   <p>If your harness supplier standardizes on separate data and power, <b>HSAUTOLINK II + MX150</b> is a strong fallback.</p>`},
+  {t:'sel', id:'C1'},
+ ]},
+ {title:'4 · Drawings & derating', steps:[
+  {t:'cap', x:'Detailed attributes, the drawing and the derating curve, without opening a single PDF.'},
+  {t:'user', x:'Show me the details and drawing for the MX-DaSH part. Any concerns at 95 °C?'},
+  {t:'tool', n:'get_part_details', a:{part_number:'DEMO-MXD-1208'}, r:PARTS.C1.attrs, s:'42 attributes', ms:1100},
+  {t:'panel', f:'part'},
+  {t:'tool', n:'get_drawing', a:{part_number:'DEMO-MXD-1208', format:'svg', views:['front','side']}, r:{drawing:'DEMO-MXD-1208_SD.svg', revision:'C', units:'mm', notes:['PCB keep-out 2.5 mm around shroud']}, s:'rev C', ms:1000},
+  {t:'panel', f:'drawing'},
+  {t:'tool', n:'get_derating_curve', a:{part_number:'DEMO-MXD-1208', contact:'power', wire_gauge_mm2:0.5}, r:{x:'ambient_c', y:'max_current_a', points:[[20,8],[60,7.4],[85,6.1],[95,5.4],[105,4.6],[115,3.4],[125,1.8]]}, s:'7 points', ms:1000},
+  {t:'panel', f:'derating'},
+  {t:'ai', h:`<p><b>No thermal concerns.</b> At 95 °C the power contacts are derated to <b>5.4 A</b> with 0.5 mm² wire, against your 2.4 A worst case. That's <span class="tag ok">55 % margin</span>.</p>
+   <p>From the drawing, there are two things for layout:</p><ul><li>Keep a <b>2.5 mm keep-out</b> around the shroud for the sealing gasket.</li><li>Data contacts are <b>gold-plated</b>, which is right for the low-level Ethernet signals.</li></ul>`},
+ ]},
+ {title:'5 · Internal connectors', steps:[
+  {t:'cap', x:'The remaining four connections are selected in parallel, each matched to its own requirement.'},
+  {t:'user', x:'Great. Now pick the internal connectors for C2 through C5.'},
+  {t:'tool', n:'search_parts', a:{for:'C2', category:'board_to_board', pitch_max_mm:0.4, circuits:40, stack_height_mm:3.0, models:['s_parameters']}, r:{top:'DEMO-SS-0440', family:'SlimStack'}, s:'SlimStack', ms:700},
+  {t:'tool', n:'search_parts', a:{for:'C3', category:'ffc_fpc', pitch_mm:0.5, circuits:30, actuator:'zif'}, r:{top:'DEMO-EO-0530', family:'Easy-On FFC/FPC'}, s:'Easy-On', ms:650},
+  {t:'tool', n:'search_parts', a:{for:'C4', category:'wire_to_board', current_per_circuit_min_a:3, lock:'positive', temp_max_c_min:105}, r:{top:'DEMO-MLP-2006', family:'Micro-Lock Plus'}, s:'Micro-Lock Plus', ms:650},
+  {t:'tool', n:'search_parts', a:{for:'C5', category:'wire_to_board', pitch_max_mm:1.0, circuits:4}, r:{top:'DEMO-PC-1004', family:'Pico-Clasp'}, s:'Pico-Clasp', ms:650},
+  {t:'panel', f:'internal'},
+  {t:'ai', h:`<table><tr><th>#</th><th>Pick</th><th>Why</th></tr>
+   <tr><td>C2</td><td><b>SlimStack</b> 0.40 mm, 40 ckt, 3.0 mm stack</td><td>Low-profile; S-param model for the MIPI channel</td></tr>
+   <tr><td>C3</td><td><b>Easy-On</b> 0.50 mm FPC, 30 ckt</td><td>Back-flip ZIF retains the flex under vibration</td></tr>
+   <tr><td>C4</td><td><b>Micro-Lock Plus</b> 2.00 mm, 6 ckt</td><td>Positive lock + TPA for pulsed laser current</td></tr>
+   <tr><td>C5</td><td><b>Pico-Clasp</b> 1.00 mm, 4 ckt</td><td>Compact; two circuits paralleled for the 1.5 A heater</td></tr></table>
+   <p>All five connection points are now assigned on the architecture diagram.</p>`},
+ ]},
+ {title:'6 · Validate', steps:[
+  {t:'cap', x:'Mating parts, tooling, compliance, lifecycle and design models: the checks that usually take days.'},
+  {t:'user', x:'Validate the set: mating parts, compliance, lifecycle, and pull the CAD models.'},
+  {t:'tool', n:'get_mating_parts', a:{part_numbers:['DEMO-MXD-1208','DEMO-SS-0440','DEMO-EO-0530','DEMO-MLP-2006','DEMO-PC-1004'], include:['terminals','seals','tpa','tooling']}, r:{resolved:5, items:14, tooling:['DEMO-CT-63 crimp tool (C1)'], notes:['C4 terminals default reel packaging']}, s:'14 items', ms:1200},
+  {t:'tool', n:'check_compliance', a:{part_numbers:'selected', standards:['RoHS','REACH','ELV'], lifecycle:true}, r:{all_compliant:true, lifecycle:{'DEMO-*':'Active'}, last_updated:'2026-12'}, s:'5/5 compliant · Active', ms:1000},
+  {t:'tool', n:'get_cad_models', a:{part_numbers:'selected+mating', formats:['STEP','altium','kicad','touchstone']}, r:{step:10, footprints:5, s_parameters:['DEMO-MXD-1208.s8p','DEMO-SS-0440.s16p']}, s:'17 files', ms:1000},
+  {t:'panel', f:'validate'},
+  {t:'ai', h:`<p><b>The set is valid.</b> All 5 connectors are Active and RoHS/REACH compliant, and mating parts are resolved. There are three items to act on:</p>
+   <ul><li><b>C1</b> needs a dedicated crimp tool, which I added to the prototype BOM.</li><li><b>C4</b> terminals ship on reel by default, so order loose-piece for hand-crimped prototypes.</li><li><b>C2</b>: run the S-parameter model in your MIPI channel simulation.</li></ul>`},
+ ]},
+ {title:'7 · BOM & handoff', steps:[
+  {t:'cap', x:'The conversation ends with a BOM, a CAD package and a sample request, ready for the team.'},
+  {t:'user', x:'Build the BOM and draft a sample request for 10 prototype modules.'},
+  {t:'tool', n:'build_bom', a:{design:'LiDAR-905', include_mating:true, qty_per_module:true}, r:{lines:10, connectors:5, export:['csv','xlsx']}, s:'10 lines', ms:1100},
+  {t:'tool', n:'create_sample_request', a:{bom:'LiDAR-905', modules:10, status:'draft'}, r:{request:'DRAFT', lines:10, note:'Awaiting engineer approval before submit'}, s:'draft created', ms:1000},
+  {t:'panel', f:'bom'},
+  {t:'ai', h:`<p>Done. The workspace has the <b>10-line connector BOM</b>, STEP models, PCB footprints, S-parameter files and a <b>draft sample request</b> for 10 modules. It's waiting for your approval before anything is submitted.</p>
+   <p>You went from a one-paragraph brief to a validated, sample-ready interconnect design in a single conversation.</p>`},
+  {t:'cap', x:'Claude + Molex MCP: trusted product data, inside the engineer\'s design conversation.'},
+  {t:'pause', ms:2200},
+ ]},
+];
+
+/* =====================================================================
+   PLAYER ENGINE
+   ===================================================================== */
+const flat=[]; chapters.forEach((c,ci)=>c.steps.forEach(s=>flat.push({...s,ci})));
+const chapStart=chapters.map((c,ci)=>flat.findIndex(s=>s.ci===ci));
+let ptr=0, playing=false, speed=1, token=0, loopAlive=false;
+class Abort extends Error{}
+const $=id=>document.getElementById(id);
+const msgs=$('msgs'), ctext=$('ctext'), cap=$('caption');
+
+function sleep(ms,tk){return new Promise((res,rej)=>{let el=0;const iv=setInterval(()=>{
+  if(tk!==token){clearInterval(iv);rej(new Abort());return;}
+  if(playing) el+=40*speed; if(el>=ms){clearInterval(iv);res();}},40);});}
+const scroll=()=>{msgs.scrollTop=msgs.scrollHeight;};
+const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+
+async function exec(s,inst,tk){
+  switch(s.t){
+    case 'cap': cap.textContent=s.x; break;
+    case 'user':{
+      if(!inst){
+        for(let i=1;i<=s.x.length;i+=2){ ctext.innerHTML=esc(s.x.slice(0,i))+'<span class="caret"></span>'; await sleep(16,tk); }
+        await sleep(450,tk);
+      }
+      ctext.innerHTML='<span class="ph">Describe your design…</span>';
+      const d=document.createElement('div'); d.className='msg user'; d.textContent=s.x; msgs.appendChild(d); scroll();
+      if(!inst) await sleep(350,tk); break;}
+    case 'think':{
+      if(inst) break;
+      const d=document.createElement('div'); d.className='thinking'; d.innerHTML=`<span class="spin"></span>${s.x}`; msgs.appendChild(d); scroll();
+      try{ await sleep(s.ms,tk); } finally { d.remove(); } break;}
+    case 'tool':{
+      const d=document.createElement('div'); d.className='tool';
+      d.innerHTML=`<div class="th"><span class="chev">▶</span><span class="srv">MCP</span><span class="nm">molex.${s.n}</span><span class="st"><span class="spin"></span>running</span></div>
+        <div class="tb"><div class="lbl">request</div>${esc(J(s.a))}\n<div class="lbl">response</div>${esc(J(s.r))}</div>`;
+      d.querySelector('.th').onclick=()=>d.classList.toggle('open');
+      msgs.appendChild(d); scroll();
+      const done=()=>{d.classList.add('done'); d.querySelector('.st').innerHTML=`<span class="ck">✓</span> ${s.s} · ${120+Math.round(s.ms/9)} ms`;};
+      if(!inst){ await sleep(s.ms,tk); } done(); break;}
+    case 'ai':{
+      const d=document.createElement('div'); d.className='msg ai';
+      d.innerHTML=`<div class="who"><div class="claude-mark" style="width:16px;height:16px;font-size:10px;border-radius:4px">✳</div>Claude</div>`+s.h;
+      const kids=[...d.children].slice(1); kids.forEach(k=>k.classList.add('rv'));
+      msgs.appendChild(d);
+      for(const k of kids){ k.classList.add('on'); scroll(); if(!inst) await sleep(Math.min(2600,500+k.textContent.length*20),tk); }
+      if(!inst) await sleep(500,tk); break;}
+    case 'panel': PANEL[s.f](); break;
+    case 'act': PANEL.activate(s.ids); if(!inst) await sleep(600,tk); break;
+    case 'sel': setMk(s.id,'selected'); break;
+    case 'pause': if(!inst) await sleep(s.ms,tk); break;
+  }
+}
+
+function resetAll(){ msgs.innerHTML=''; ctext.innerHTML='<span class="ph">Describe your design…</span>'; cap.textContent=''; resetPanels(); hidePop(); }
+
+async function run(){
+  const tk=++token; loopAlive=true;
+  try{
+    while(ptr<flat.length){
+      await sleep(1,tk); updateUI();
+      await exec(flat[ptr],false,tk); ptr++; updateUI();
+    }
+    if(tk===token){ playing=false; loopAlive=false; updateUI(); $('endOv').classList.remove('hide'); cap.textContent=''; }
+  }catch(e){ if(!(e instanceof Abort)) console.error(e); if(tk===token) loopAlive=false; }
+}
+
+function seek(i){
+  token++; loopAlive=false; resetAll(); $('endOv').classList.add('hide');
+  i=Math.max(0,Math.min(flat.length,i));
+  for(let k=0;k<i;k++) exec(flat[k],true,token);
+  ptr=i; updateUI();
+  if(ptr>=flat.length){ playing=false; cap.textContent=''; updateUI(); }
+  else if(playing) run();
+}
+function play(){ $('startOv').classList.add('hide'); $('endOv').classList.add('hide');
+  if(ptr>=flat.length) seek(0);
+  playing=true; if(!loopAlive) run(); updateUI(); }
+function pause(){ playing=false; updateUI(); }
+
+/* controls */
+const chapEl=$('chapters');
+chapters.forEach((c,ci)=>{const b=document.createElement('button'); b.className='chap'; b.textContent=c.title; b.onclick=()=>{ $('startOv').classList.add('hide'); playing=true; seek(chapStart[ci]); updateUI(); }; chapEl.appendChild(b);});
+const bar=$('bar');
+chapStart.forEach(i=>{ if(i>0){ const t=document.createElement('div'); t.className='tick'; t.style.left=(i/flat.length*100)+'%'; bar.appendChild(t);} });
+bar.onclick=e=>{ const r=bar.getBoundingClientRect(); const f=(e.clientX-r.left)/r.width;
+  $('startOv').classList.add('hide'); seek(Math.round(f*flat.length)); };
+function curChap(){ const s=flat[Math.min(ptr,flat.length-1)]; return s?s.ci:0; }
+function updateUI(){
+  $('fill').style.width=(ptr/flat.length*100)+'%';
+  $('pp').textContent=playing?'❚❚ Pause':'▶ Play';
+  const cc=ptr>=flat.length?chapters.length:curChap();
+  [...chapEl.children].forEach((b,i)=>{b.classList.toggle('act',i===cc); b.classList.toggle('done',i<cc);});
+  $('chapLabel').textContent= ptr>=flat.length?'Finished · explore the workspace tabs and diagram': `Chapter ${chapters[cc].title}`;
+}
+$('pp').onclick=()=>playing?pause():play();
+$('bigPlay').onclick=play;
+$('replay').onclick=()=>{ seek(0); play(); };
+$('explore').onclick=()=>{ $('endOv').classList.add('hide'); showTab('arch'); };
+$('skipToEnd').onclick=()=>{ $('startOv').classList.add('hide'); playing=false; seek(flat.length); showTab('arch'); };
+$('prev').onclick=()=>{ const c=curChap(); const tgt= (ptr>chapStart[c]+1 || ptr>=flat.length) ? (ptr>=flat.length?chapStart[chapters.length-1]:chapStart[c]) : chapStart[Math.max(0,c-1)]; $('startOv').classList.add('hide'); seek(tgt); };
+$('next').onclick=()=>{ const c=curChap(); $('startOv').classList.add('hide'); seek(c+1<chapters.length?chapStart[c+1]:flat.length); };
+$('spd').onclick=()=>{ speed= speed===1?1.5: speed===1.5?2:1; $('spd').textContent=speed+'×'; };
+document.addEventListener('keydown',e=>{
+  if(e.code==='Space'){ e.preventDefault(); playing?pause():play(); }
+  if(e.code==='ArrowRight') $('next').click();
+  if(e.code==='ArrowLeft') $('prev').click();
+});
+
+resetAll(); updateUI();
+</script>
+</body>
+</html>
